@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=none">
+    <title>街歩きミッションスロット</title>
+    
+    <!-- PWA settings -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#e74c3c">
+
+    <style>
+        body {
+            font-family: 'Hiragino Maru Gothic ProN', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            touch-action: manipulation;
+        }
+
+        .machine-wrap {
+            position: relative;
+            width: 90vw;
+            max-width: 500px;
+            aspect-ratio: 1/1;
+            background-image: url('image_2.png');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+
+        .slot-window {
+            position: absolute;
+            top: 30%;
+            left: 24.6%;
+            width: 50.8%; 
+            height: 27.6%;
+            background: #ffffff;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.5);
+            border-radius: 4px;
+            z-index: 5;
+        }
+
+        .reel {
+            display: flex;
+            flex-direction: column;
+            will-change: transform;
+        }
+
+        .mission-item {
+            height: 45.98px;
+            min-height: 45.98px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #222;
+            padding: 0 10px;
+            text-align: center;
+            border-bottom: 1px solid #f0f0f0;
+            box-sizing: border-box;
+            background: white;
+        }
+
+        .spinning {
+            animation: scroll-down 0.1s linear infinite;
+        }
+
+        @keyframes scroll-down {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-137.94px); }
+        }
+
+        .lever-trigger {
+            position: absolute;
+            top: 36%;
+            right: 8%;
+            width: 12%;
+            height: 30%;
+            cursor: pointer;
+            z-index: 10;
+        }
+
+        .lever-pull {
+            animation: lever-anim 0.4s ease-in-out;
+        }
+
+        @keyframes lever-anim {
+            0% { transform: perspective(500px) rotateX(0deg); }
+            50% { transform: perspective(500px) rotateX(40deg) scaleY(0.6); }
+            100% { transform: perspective(500px) rotateX(0deg); }
+        }
+
+        #stopBtn {
+            position: absolute;
+            top: 63%;
+            left: 56%;
+            width: 15%;
+            height: 15%;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            z-index: 20;
+            outline: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #stopBtn:active { transform: scale(0.9); }
+
+        .history {
+            margin-top: 20px;
+            width: 80%;
+            max-width: 300px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #ddd;
+            margin-bottom: 8px;
+            padding-bottom: 5px;
+        }
+
+        .history-header strong { font-size: 0.8rem; color: #444; }
+
+        .clear-btn {
+            background: #bdc3c7;
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.7rem;
+        }
+
+        #historyList {
+            max-height: 100px;
+            overflow-y: auto;
+            font-size: 0.75rem;
+            color: #333;
+        }
+
+        .log-entry { 
+            padding: 6px;
+            margin-bottom: 4px; 
+            background: #fff;
+            border-left: 4px solid #e74c3c;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="machine-wrap">
+        <div class="lever-trigger" id="lever" onclick="startSlot()"></div>
+        <div class="slot-window">
+            <div id="reel" class="reel">
+                <div class="mission-item">READY...</div>
+                <div class="mission-item">PULL LEVER</div>
+                <div class="mission-item">GO!</div>
+            </div>
+        </div>
+        <button id="stopBtn" onclick="stopSlot()" disabled></button>
+    </div>
+
+    <div class="history">
+        <div class="history-header">
+            <strong>📜 履歴</strong>
+            <button class="clear-btn" onclick="clearHistory()">消去</button>
+        </div>
+        <div id="historyList"></div>
+    </div>
+
+<script>
+    const missions = [
+        "商店街の気になる店に入る", "地元スーパーの惣菜を買う", "古い建物を探す", "神社か寺を参拝する", 
+        "川か海か湖を見る", "他県ナンバーを10台探す", "一番高い場所へ行く", "一番低い場所へ行く", 
+        "個人飲食店に入る", "赤いものを5つ撮る", "静かな場所を探す", "ご当地パンを探す", 
+        "猫を見つける", "1000円以内ランチ", "一番細い道を通る", "公園で10分休憩", "珍しい自販機を探す"
+    ];
+
+    const reel = document.getElementById('reel');
+    const stopBtn = document.getElementById('stopBtn');
+    const historyList = document.getElementById('historyList');
+    const lever = document.getElementById('lever');
+    
+    let isSpinning = false;
+    let audioCtx = null;
+    let spinInterval = null;
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(freq, type, duration, vol=0.1) {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function playSuccessSound() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, i) => {
+            setTimeout(() => playSound(freq, 'sine', 0.4, 0.05), i * 100);
+        });
+    }
+
+    function startSpinSound() {
+        spinInterval = setInterval(() => {
+            playSound(150, 'sawtooth', 0.05, 0.02);
+        }, 100);
+    }
+
+    function stopSpinSound() {
+        clearInterval(spinInterval);
+    }
+
+    function startSlot() {
+        if (isSpinning) return;
+        isSpinning = true;
+        
+        playSound(200, 'square', 0.15, 0.15);
+        setTimeout(() => playSound(100, 'square', 0.1, 0.1), 50);
+
+        lever.classList.add('lever-pull');
+        setTimeout(() => lever.classList.remove('lever-pull'), 400);
+
+        stopBtn.disabled = false;
+        reel.innerHTML = '';
+        reel.style.transition = 'none';
+        reel.style.transform = 'translateY(0)';
+
+        const shuffle = [...missions].sort(() => Math.random() - 0.5);
+        for(let i=0; i<80; i++) {
+            const div = document.createElement('div');
+            div.className = 'mission-item';
+            div.innerText = shuffle[i % shuffle.length];
+            reel.appendChild(div);
+        }
+        reel.classList.add('spinning');
+        startSpinSound();
+    }
+
+    function stopSlot() {
+        if (!isSpinning) return;
+        isSpinning = false;
+        stopBtn.disabled = true;
+        stopSpinSound();
+
+        playSound(300, 'square', 0.2, 0.2);
+
+        const style = window.getComputedStyle(reel);
+        const matrix = new WebKitCSSMatrix(style.transform);
+        const currentY = matrix.m42;
+
+        reel.classList.remove('spinning');
+        reel.style.transform = `translateY(${currentY}px)`;
+
+        requestAnimationFrame(() => {
+            const itemHeight = 45.98;
+            const stopIndex = Math.floor(Math.random() * (missions.length - 15)) + 40;
+            const targetOffset = stopIndex * itemHeight;
+
+            reel.style.transition = 'transform 2.5s cubic-bezier(0.15, 0.9, 0.25, 1)';
+            reel.style.transform = `translateY(-${targetOffset}px)`;
+
+            setTimeout(() => {
+                playSuccessSound();
+                const items = reel.querySelectorAll('.mission-item');
+                const result = items[stopIndex].innerText;
+                const log = document.createElement('div');
+                log.className = 'log-entry';
+                log.innerHTML = `🎯 ${result}`;
+                historyList.prepend(log);
+            }, 2500);
+        });
+    }
+
+    function clearHistory() {
+        if(confirm('履歴を消去しますか？')) historyList.innerHTML = '';
+    }
+
+    // Service Worker Registration
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js').then(reg => {
+                console.log('SW registered');
+            }).catch(err => {
+                console.log('SW registration failed', err);
+            });
+        });
+    }
+</script>
+</body>
+</html>
